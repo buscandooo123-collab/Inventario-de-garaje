@@ -163,6 +163,36 @@
         }
 
         .header h1 { font-size: 20px; }
+        .header-derecha { display: flex; align-items: center; gap: 8px; }
+        .btn-accesos {
+            display: none; background: rgba(0, 212, 170, 0.15); color: #00d4aa; border: none;
+            border-radius: 12px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+        }
+        .acceso-caja { width: 100%; max-width: 320px; padding: 0 20px; }
+        .acceso-codigo-input { text-align: center; letter-spacing: 3px; text-transform: uppercase; font-size: 18px; }
+        .acceso-codigo-grande {
+            font-family: monospace; font-size: 22px; letter-spacing: 3px; color: #00d4aa;
+            background: #1a1a24; border: 1px dashed #00d4aa; border-radius: 12px; padding: 12px; margin: 10px 0;
+            text-align: center; word-break: break-all; user-select: all;
+        }
+        .acceso-fila {
+            display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #2a2a3a;
+        }
+        .acceso-fila .acceso-info { flex: 1; min-width: 0; }
+        .acceso-nombre { font-weight: 600; }
+        .acceso-sub { font-size: 12px; color: #a0a0b0; margin-top: 2px; }
+        .interruptor { position: relative; width: 50px; height: 28px; flex-shrink: 0; }
+        .interruptor input { opacity: 0; width: 0; height: 0; }
+        .interruptor span {
+            position: absolute; inset: 0; background: #444; border-radius: 28px; cursor: pointer; transition: .2s;
+        }
+        .interruptor span:before {
+            content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
+            background: #fff; border-radius: 50%; transition: .2s;
+        }
+        .interruptor input:checked + span { background: #00d4aa; }
+        .interruptor input:checked + span:before { transform: translateX(22px); }
+        .acceso-lista { max-height: 45vh; overflow-y: auto; margin-bottom: 16px; }
         .header h1 span { color: #00d4aa; }
 
         .sync-status {
@@ -769,6 +799,31 @@
 </head>
 <body>
     <!-- Loading -->
+    <!-- Pantalla de acceso con código -->
+    <div class="lock-screen hidden" id="acceso-screen">
+        <img src="icon.png" alt="Mi Garaje" class="lock-logo" onerror="this.style.display='none'">
+        <h1 class="lock-title">🏠 Mi Garaje</h1>
+        <p class="lock-subtitle" id="acceso-subtitulo">Escribe tu código de acceso</p>
+        <div class="acceso-caja" id="acceso-entrar">
+            <input type="text" class="form-input acceso-codigo-input" id="acceso-codigo" placeholder="CÓDIGO"
+                   autocomplete="off" autocapitalize="characters" spellcheck="false"
+                   onkeydown="if(event.key==='Enter')entrarConCodigo()">
+            <button class="btn btn-primary btn-full" style="margin-top:12px" onclick="entrarConCodigo()">Entrar</button>
+        </div>
+        <div class="acceso-caja" id="acceso-primera" style="display:none;margin-top:24px;">
+            <p class="lock-subtitle" style="margin-bottom:10px;text-align:center;">¿Primera vez? Crea tu acceso de dueño</p>
+            <input type="text" class="form-input" id="acceso-nombre" placeholder="Tu nombre">
+            <button class="btn btn-secondary btn-full" style="margin-top:12px" onclick="crearDueno()">👑 Crear mi acceso de dueño</button>
+        </div>
+        <div class="acceso-caja" id="acceso-nuevo-dueno" style="display:none;">
+            <p class="lock-subtitle" style="margin-bottom:4px;text-align:center;">Tu código de dueño es:</p>
+            <div class="acceso-codigo-grande" id="acceso-codigo-dueno"></div>
+            <p class="lock-subtitle" style="text-align:center;">Anótalo en un lugar seguro. Lo necesitas para entrar desde otro celular.</p>
+            <button class="btn btn-primary btn-full" onclick="entrarConCodigo()">Ya lo anoté, entrar</button>
+        </div>
+        <p class="lock-message" id="acceso-mensaje" style="margin-top:16px;text-align:center;padding:0 20px;height:auto;"></p>
+    </div>
+
     <div class="loading-overlay" id="loading">
         <div class="loading-spinner"></div>
         <div class="loading-text">Cargando datos...</div>
@@ -776,7 +831,10 @@
 
     <div class="header">
         <h1>🏠 Mi <span>Garaje</span></h1>
-        <div class="sync-status" id="sync-status">☁️ Conectado</div>
+        <div class="header-derecha">
+            <button class="btn-accesos" id="btn-accesos" onclick="abrirAccesos()">👥 Accesos</button>
+            <div class="sync-status" id="sync-status">☁️ Conectado</div>
+        </div>
     </div>
 
     <!-- Dashboard -->
@@ -899,6 +957,28 @@
         </div>
     </div>
 
+    <!-- Panel de accesos (solo dueño) -->
+    <div class="edit-modal" id="accesos-modal" onclick="if(event.target.id==='accesos-modal')cerrarAccesos()">
+        <div class="edit-content">
+            <div class="edit-title" style="color:#00d4aa">👥 Accesos</div>
+            <div class="acceso-lista" id="accesos-lista">Cargando...</div>
+            <div class="form-group">
+                <label class="form-label">AGREGAR TRABAJADOR</label>
+                <input type="text" class="form-input" id="nuevo-trabajador" placeholder="Nombre del trabajador"
+                       onkeydown="if(event.key==='Enter')agregarTrabajador()">
+            </div>
+            <button class="btn btn-primary btn-full" onclick="agregarTrabajador()">➕ Crear su código</button>
+            <div id="codigo-nuevo" style="display:none;margin-top:12px;">
+                <div class="acceso-sub" id="codigo-nuevo-texto"></div>
+                <div class="acceso-codigo-grande" id="codigo-nuevo-valor"></div>
+                <div class="acceso-sub">Escríbelo en su celular. Solo se muestra esta vez.</div>
+            </div>
+            <div class="edit-buttons">
+                <button class="btn btn-cancel btn-full" onclick="cerrarAccesos()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Editar -->
     <div class="edit-modal" id="edit-modal" onclick="if(event.target.id==='edit-modal')cerrarEditar()">
         <div class="edit-content">
@@ -952,7 +1032,19 @@
         // Nube: Supabase (tablas cajas y productos)
         const SUPABASE_URL = 'https://sdduhfrdmvoylabswlmq.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_Xn9IKSmU41xL9It6-qfniQ_4QtB2pXC';
-        const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: 'garaje' } });
+        const CLAVE_CODIGO = 'garaje_codigo';
+        let sb = null;
+        let usuario = null;
+
+        // Cada petición a la nube lleva el código de este celular; sin código activo no se ve nada.
+        function crearCliente(codigo) {
+            sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+                db: { schema: 'garaje' },
+                auth: { persistSession: false },
+                global: { headers: { 'x-garaje-codigo': codigo || '' } }
+            });
+        }
+        crearCliente(localStorage.getItem(CLAVE_CODIGO));
 
         function filaAProducto(f) {
             return { id: f.id, name: f.name, boxId: f.box_id, date: f.date, photo: f.photo };
@@ -1248,7 +1340,7 @@
             try {
                 var r = await fetch(URL_NOMBRAR_FOTO, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'x-garaje-codigo': localStorage.getItem(CLAVE_CODIGO) || '' },
                     body: JSON.stringify({ imagen: dataUrl })
                 });
                 var datos = await r.json();
@@ -1638,8 +1730,174 @@
             setTimeout(function() { toast.classList.remove('show'); }, 2500);
         }
 
-        // Iniciar
-        init();
+        // ========== ACCESO CON CÓDIGO ==========
+        function escaparHtml(t) {
+            return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        async function verificarAcceso() {
+            if (!localStorage.getItem(CLAVE_CODIGO)) return false;
+            const r = await sb.rpc('yo');
+            if (r.error) throw r.error;
+            if (!r.data || !r.data.length) return false;
+            usuario = r.data[0];
+            return true;
+        }
+
+        async function mostrarAcceso(mensaje) {
+            document.getElementById('acceso-screen').classList.remove('hidden');
+            document.getElementById('acceso-entrar').style.display = 'block';
+            document.getElementById('acceso-nuevo-dueno').style.display = 'none';
+            var msg = document.getElementById('acceso-mensaje');
+            msg.textContent = mensaje || '';
+            msg.classList.toggle('error', !!mensaje);
+            try {
+                const r = await sb.rpc('hay_dueno');
+                document.getElementById('acceso-primera').style.display = (!r.error && r.data === false) ? 'block' : 'none';
+            } catch (e) {
+                document.getElementById('acceso-primera').style.display = 'none';
+            }
+        }
+
+        // Quita todo lo de este celular: código y copia local del inventario.
+        function quitarAcceso(mensaje) {
+            localStorage.removeItem(CLAVE_CODIGO);
+            localStorage.removeItem('boxtracker_productos');
+            localStorage.removeItem('boxtracker_cajas');
+            productos = [];
+            cajas = {};
+            usuario = null;
+            crearCliente('');
+            try { actualizarTodo(); } catch (e) {}
+            document.getElementById('btn-accesos').style.display = 'none';
+            document.getElementById('accesos-modal').classList.remove('active');
+            mostrarAcceso(mensaje);
+        }
+
+        function aplicarRol() {
+            document.getElementById('btn-accesos').style.display = (usuario && usuario.rol === 'dueno') ? 'inline-flex' : 'none';
+        }
+
+        async function entrarConCodigo() {
+            var codigo = (document.getElementById('acceso-codigo').value || '').trim().toUpperCase();
+            if (!codigo) { mostrarAcceso('Escribe tu código'); return; }
+            localStorage.setItem(CLAVE_CODIGO, codigo);
+            crearCliente(codigo);
+            try {
+                if (await verificarAcceso()) {
+                    document.getElementById('acceso-screen').classList.add('hidden');
+                    document.getElementById('acceso-codigo').value = '';
+                    aplicarRol();
+                    mostrarToast('👋 Hola, ' + usuario.nombre);
+                    init();
+                } else {
+                    quitarAcceso('Código no válido o apagado por el dueño');
+                }
+            } catch (e) {
+                localStorage.removeItem(CLAVE_CODIGO);
+                mostrarAcceso('Sin conexión. Intenta de nuevo.');
+            }
+        }
+
+        async function crearDueno() {
+            var nombre = document.getElementById('acceso-nombre').value.trim();
+            if (!nombre) { mostrarAcceso('Escribe tu nombre'); return; }
+            crearCliente('');
+            const r = await sb.rpc('crear_dueno', { p_nombre: nombre });
+            if (r.error) { mostrarAcceso('No se pudo: ' + r.error.message); return; }
+            document.getElementById('acceso-entrar').style.display = 'none';
+            document.getElementById('acceso-primera').style.display = 'none';
+            document.getElementById('acceso-nuevo-dueno').style.display = 'block';
+            document.getElementById('acceso-codigo-dueno').textContent = r.data;
+            document.getElementById('acceso-codigo').value = r.data;
+            document.getElementById('acceso-mensaje').textContent = '';
+        }
+
+        // Revisa seguido si el dueño apagó este celular
+        async function revisarAcceso() {
+            if (!usuario) return;
+            try {
+                if (!(await verificarAcceso())) quitarAcceso('El dueño apagó tu acceso');
+                else aplicarRol();
+            } catch (e) { /* sin red: se revisa después */ }
+        }
+        document.addEventListener('visibilitychange', function() { if (!document.hidden) revisarAcceso(); });
+        setInterval(revisarAcceso, 60000);
+
+        // ========== PANEL DE ACCESOS (DUEÑO) ==========
+        async function abrirAccesos() {
+            document.getElementById('codigo-nuevo').style.display = 'none';
+            document.getElementById('accesos-modal').classList.add('active');
+            await cargarAccesos();
+        }
+
+        function cerrarAccesos() {
+            document.getElementById('accesos-modal').classList.remove('active');
+            document.getElementById('codigo-nuevo').style.display = 'none';
+        }
+
+        async function cargarAccesos() {
+            var cont = document.getElementById('accesos-lista');
+            const r = await sb.rpc('listar_accesos');
+            if (r.error) { cont.textContent = 'No se pudo cargar: ' + r.error.message; return; }
+            var html = '';
+            r.data.forEach(function(a) {
+                var uso = a.ultimo_uso ? 'Último uso: ' + new Date(a.ultimo_uso).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'Todavía no entra';
+                if (a.rol === 'dueno') {
+                    html += '<div class="acceso-fila"><div class="acceso-info"><div class="acceso-nombre">👑 ' + escaparHtml(a.nombre) +
+                        '</div><div class="acceso-sub">Dueño · siempre prendido</div></div></div>';
+                } else {
+                    html += '<div class="acceso-fila"><div class="acceso-info"><div class="acceso-nombre">👷 ' + escaparHtml(a.nombre) +
+                        '</div><div class="acceso-sub">' + (a.activo ? '🟢 Prendido' : '🔴 Apagado') + ' · ' + uso + '</div></div>' +
+                        '<label class="interruptor"><input type="checkbox" ' + (a.activo ? 'checked' : '') +
+                        ' onchange="cambiarAcceso(\'' + a.id + '\', this.checked)"><span></span></label>' +
+                        '<button class="btn-icon btn-delete" onclick="borrarTrabajador(\'' + a.id + '\', \'' + escaparHtml(a.nombre).replace(/'/g, '') + '\')">🗑️</button></div>';
+                }
+            });
+            cont.innerHTML = html || 'Sin accesos';
+        }
+
+        async function agregarTrabajador() {
+            var input = document.getElementById('nuevo-trabajador');
+            var nombre = input.value.trim();
+            if (!nombre) { mostrarToast('⚠️ Escribe el nombre'); return; }
+            const r = await sb.rpc('crear_trabajador', { p_nombre: nombre });
+            if (r.error) { mostrarToast('❌ ' + r.error.message); return; }
+            input.value = '';
+            document.getElementById('codigo-nuevo-texto').textContent = 'Código de ' + nombre + ':';
+            document.getElementById('codigo-nuevo-valor').textContent = r.data;
+            document.getElementById('codigo-nuevo').style.display = 'block';
+            await cargarAccesos();
+        }
+
+        async function cambiarAcceso(id, activo) {
+            const r = await sb.rpc('cambiar_acceso', { p_id: id, p_activo: activo });
+            if (r.error) { mostrarToast('❌ ' + r.error.message); }
+            else mostrarToast(activo ? '🟢 Acceso prendido' : '🔴 Acceso apagado');
+            await cargarAccesos();
+        }
+
+        async function borrarTrabajador(id, nombre) {
+            if (!confirm('¿Quitar para siempre el acceso de ' + nombre + '? Si vuelve, tendrás que crearle otro código.')) return;
+            const r = await sb.rpc('borrar_trabajador', { p_id: id });
+            if (r.error) mostrarToast('❌ ' + r.error.message);
+            else mostrarToast('🗑️ Acceso quitado');
+            await cargarAccesos();
+        }
+
+        // ========== ARRANQUE ==========
+        async function arrancar() {
+            if (!localStorage.getItem(CLAVE_CODIGO)) { mostrarAcceso(''); return; }
+            try {
+                if (!(await verificarAcceso())) { quitarAcceso('Tu acceso está apagado o el código ya no sirve'); return; }
+            } catch (e) {
+                // Sin internet: sigue con lo guardado en este celular
+            }
+            aplicarRol();
+            init();
+        }
+
+        arrancar();
     </script>
 </body>
 </html>
