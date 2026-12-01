@@ -768,35 +768,6 @@
     </style>
 </head>
 <body>
-    <!-- Pantalla de bloqueo con patrón -->
-    <div class="lock-screen" id="lock-screen">
-        <img src="icon.png" alt="Mi Garaje" class="lock-logo" onerror="this.style.display='none'">
-        <h1 class="lock-title">🏠 Mi Garaje</h1>
-        <p class="lock-subtitle" id="lock-subtitle">Dibuja tu patrón para entrar</p>
-        
-        <div class="setup-pattern-info" id="setup-info" style="display:none;">
-            Conecta al menos 4 puntos para crear tu patrón
-        </div>
-        
-        <div class="pattern-container" id="pattern-container">
-            <div class="pattern-dot" data-index="0"><div class="pattern-dot-inner"></div></div>
-            <div class="pattern-dot" data-index="1"><div class="pattern-dot-inner"></div></div>
-            <div class="pattern-dot" data-index="2"><div class="pattern-dot-inner"></div></div>
-            <div class="pattern-dot" data-index="3"><div class="pattern-dot-inner"></div></div>
-            <div class="pattern-dot" data-index="4"><div class="pattern-dot-inner"></div></div>
-            <div class="pattern-dot" data-index="5"><div class="pattern-dot-inner"></div></div>
-            <div class="pattern-dot" data-index="6"><div class="pattern-dot-inner"></div></div>
-            <div class="pattern-dot" data-index="7"><div class="pattern-dot-inner"></div></div>
-            <div class="pattern-dot" data-index="8"><div class="pattern-dot-inner"></div></div>
-        </div>
-        
-        <p class="lock-message" id="lock-message"></p>
-        
-        <div class="lock-actions">
-            <button class="lock-btn" id="btn-reset-pattern" style="display:none;">Cambiar patrón</button>
-        </div>
-    </div>
-
     <!-- Loading -->
     <div class="loading-overlay" id="loading">
         <div class="loading-spinner"></div>
@@ -873,12 +844,6 @@
             </div>
 
             <div class="form-group">
-                <label class="form-label">UBICACIÓN DE LA CAJA</label>
-                <input type="text" class="form-input" id="input-ubicacion" placeholder="Ej: Bodega, Garage...">
-                <div class="ubicacion-actual" id="ubicacion-actual"></div>
-            </div>
-
-            <div class="form-group">
                 <label class="form-label">¿ESTA CAJA TODAVÍA TIENE ESPACIO?</label>
                 <div class="toggle-btns">
                     <button type="button" class="toggle-btn" id="btn-space-yes" onclick="setEspacio(true)">✅ Sí hay</button>
@@ -926,10 +891,6 @@
                         <span class="detail-value" id="modal-box">-</span>
                     </div>
                     <div class="detail-row">
-                        <span class="detail-label">Ubicación</span>
-                        <span class="detail-value detail-ubicacion" id="modal-ubicacion">-</span>
-                    </div>
-                    <div class="detail-row">
                         <span class="detail-label">Fecha</span>
                         <span class="detail-value" id="modal-date">-</span>
                     </div>
@@ -953,11 +914,6 @@
             <div class="form-group">
                 <label class="form-label">NÚMERO DE CAJA</label>
                 <input type="text" class="form-input" id="edit-box">
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">UBICACIÓN DE LA CAJA</label>
-                <input type="text" class="form-input" id="edit-ubicacion" placeholder="Ej: Bodega, Garage...">
             </div>
 
             <div class="edit-buttons">
@@ -989,25 +945,18 @@
 
     <div class="toast" id="toast"></div>
 
-    <!-- Firebase SDK -->
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <!-- Supabase (nube) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script>
-        // Firebase Config
-        const firebaseConfig = {
-            apiKey: "AIzaSyCkf71pe9VnOcwPsTYw61lcUeOBzhj3aHg",
-            authDomain: "inventario-de-garaje.firebaseapp.com",
-            projectId: "inventario-de-garaje",
-            storageBucket: "inventario-de-garaje.firebasestorage.app",
-            messagingSenderId: "259486052983",
-            appId: "1:259486052983:web:8481a1d2c4484ba6928c72",
-            measurementId: "G-03R5FDDN19"
-        };
+        // Nube: Supabase (tablas cajas y productos)
+        const SUPABASE_URL = 'https://sdduhfrdmvoylabswlmq.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_Xn9IKSmU41xL9It6-qfniQ_4QtB2pXC';
+        const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: 'garaje' } });
 
-        // Initialize Firebase
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
+        function filaAProducto(f) {
+            return { id: f.id, name: f.name, boxId: f.box_id, date: f.date, photo: f.photo };
+        }
 
         // Variables
         var productos = [];
@@ -1034,7 +983,7 @@
             } catch (error) {
                 console.error('Error:', error);
                 setSyncStatus('offline');
-                // Cargar datos locales si falla Firebase
+                // Cargar datos locales si falla la nube
                 cargarDatosLocales();
                 actualizarTodo();
             }
@@ -1056,21 +1005,16 @@
             }
         }
 
-        // Cargar datos desde Firebase
+        // Cargar datos desde la nube
         async function cargarDatos() {
-            // Cargar productos
-            const productosSnap = await db.collection('productos').orderBy('date', 'desc').get();
-            productos = [];
-            productosSnap.forEach(doc => {
-                productos.push({ id: doc.id, ...doc.data() });
-            });
+            const r1 = await sb.from('productos').select('*').order('date', { ascending: false });
+            if (r1.error) throw r1.error;
+            productos = r1.data.map(filaAProducto);
 
-            // Cargar cajas
-            const cajasSnap = await db.collection('cajas').get();
+            const r2 = await sb.from('cajas').select('*');
+            if (r2.error) throw r2.error;
             cajas = {};
-            cajasSnap.forEach(doc => {
-                cajas[doc.id] = doc.data();
-            });
+            r2.data.forEach(c => { cajas[c.id] = { hasSpace: c.has_space }; });
 
             // Guardar local como backup
             guardarDatosLocales();
@@ -1094,55 +1038,40 @@
             localStorage.setItem('boxtracker_cajas', JSON.stringify(cajas));
         }
 
-        // Guardar producto en Firebase
-        async function guardarProductoFirebase(producto) {
+        // Guardar producto en la nube
+        async function guardarProductoNube(producto) {
             setSyncStatus('syncing');
-            try {
-                const docRef = await db.collection('productos').add(producto);
-                producto.id = docRef.id;
-                setSyncStatus('online');
-                return producto;
-            } catch (error) {
-                console.error('Error guardando:', error);
-                setSyncStatus('offline');
-                throw error;
-            }
+            const r = await sb.from('productos')
+                .insert({ name: producto.name, box_id: producto.boxId, date: producto.date, photo: producto.photo })
+                .select('id').single();
+            if (r.error) { console.error('Error guardando:', r.error); setSyncStatus('offline'); throw r.error; }
+            producto.id = r.data.id;
+            setSyncStatus('online');
+            return producto;
         }
 
-        // Actualizar caja en Firebase
-        async function actualizarCajaFirebase(cajaId, data) {
+        // Actualizar caja en la nube
+        async function actualizarCajaNube(cajaId, data) {
             setSyncStatus('syncing');
-            try {
-                await db.collection('cajas').doc(cajaId).set(data);
-                setSyncStatus('online');
-            } catch (error) {
-                console.error('Error:', error);
-                setSyncStatus('offline');
-            }
+            const r = await sb.from('cajas').upsert({ id: cajaId, has_space: data.hasSpace !== false });
+            if (r.error) { console.error('Error:', r.error); setSyncStatus('offline'); return; }
+            setSyncStatus('online');
         }
 
-        // Eliminar producto de Firebase
-        async function eliminarProductoFirebase(id) {
+        // Eliminar producto de la nube
+        async function eliminarProductoNube(id) {
             setSyncStatus('syncing');
-            try {
-                await db.collection('productos').doc(id).delete();
-                setSyncStatus('online');
-            } catch (error) {
-                console.error('Error:', error);
-                setSyncStatus('offline');
-            }
+            const r = await sb.from('productos').delete().eq('id', id);
+            if (r.error) { console.error('Error:', r.error); setSyncStatus('offline'); throw r.error; }
+            setSyncStatus('online');
         }
 
-        // Actualizar producto en Firebase
-        async function actualizarProductoFirebase(id, data) {
+        // Actualizar producto en la nube
+        async function actualizarProductoNube(id, data) {
             setSyncStatus('syncing');
-            try {
-                await db.collection('productos').doc(id).update(data);
-                setSyncStatus('online');
-            } catch (error) {
-                console.error('Error:', error);
-                setSyncStatus('offline');
-            }
+            const r = await sb.from('productos').update({ name: data.name, box_id: data.boxId }).eq('id', id);
+            if (r.error) { console.error('Error:', r.error); setSyncStatus('offline'); throw r.error; }
+            setSyncStatus('online');
         }
 
         function setEspacio(tieneEspacio) {
@@ -1157,12 +1086,9 @@
         function mostrarEstadoCaja() {
             var caja = document.getElementById('input-box').value.trim();
             var statusDiv = document.getElementById('box-current-status');
-            var ubicacionDiv = document.getElementById('ubicacion-actual');
-            var ubicacionInput = document.getElementById('input-ubicacion');
             
             if (!caja) {
                 statusDiv.classList.remove('show');
-                ubicacionDiv.classList.remove('show');
                 espacioSeleccionado = null;
                 setEspacio(null);
                 return;
@@ -1180,20 +1106,9 @@
                     statusDiv.textContent = '🚫 Caja ' + caja + ': LLENA';
                     setEspacio(false);
                 }
-                
-                if (cajas[caja].ubicacion) {
-                    ubicacionDiv.classList.add('show');
-                    ubicacionDiv.textContent = '📍 Ubicación: ' + cajas[caja].ubicacion;
-                    ubicacionInput.value = cajas[caja].ubicacion;
-                } else {
-                    ubicacionDiv.classList.remove('show');
-                    ubicacionInput.value = '';
-                }
-            } else {
+                            } else {
                 statusDiv.className = 'box-current-status show unknown';
                 statusDiv.textContent = '❓ Caja ' + caja + ' nueva';
-                ubicacionDiv.classList.remove('show');
-                ubicacionInput.value = '';
                 espacioSeleccionado = null;
                 setEspacio(null);
             }
@@ -1201,11 +1116,11 @@
 
         async function toggleCajaStatus(cajaId) {
             if (cajas[cajaId] === undefined) {
-                cajas[cajaId] = { hasSpace: true, ubicacion: '' };
+                cajas[cajaId] = { hasSpace: true };
             }
             cajas[cajaId].hasSpace = !cajas[cajaId].hasSpace;
             
-            await actualizarCajaFirebase(cajaId, cajas[cajaId]);
+            await actualizarCajaNube(cajaId, cajas[cajaId]);
             guardarDatosLocales();
             actualizarTodo();
             
@@ -1226,7 +1141,6 @@
             if (pagina === 'search') buscarProductos();
             if (pagina === 'add') {
                 document.getElementById('box-current-status').classList.remove('show');
-                document.getElementById('ubicacion-actual').classList.remove('show');
                 setEspacio(null);
             }
         }
@@ -1265,7 +1179,6 @@
             for (var i = 0; i < coincidencias.length && i < 5; i++) {
                 var p = coincidencias[i];
                 var hasSpace = cajas[p.boxId] ? cajas[p.boxId].hasSpace : true;
-                var ubicacion = cajas[p.boxId] && cajas[p.boxId].ubicacion ? ' 📍' + cajas[p.boxId].ubicacion : '';
                 var statusClass = hasSpace ? 'available' : 'full';
                 var statusText = hasSpace ? '✅' : '🚫';
                 var nombreResaltado = resaltarTexto(p.name, query);
@@ -1273,7 +1186,7 @@
                 html += '<div class="suggestion-item" onclick="seleccionarSugerencia(\'' + 
                     p.name.replace(/'/g, "\\'") + '\', \'' + p.boxId + '\')">' +
                     '<span class="suggestion-name">' + nombreResaltado + '</span>' +
-                    '<span class="suggestion-box ' + statusClass + '">Caja ' + p.boxId + ' ' + statusText + ubicacion + '</span>' +
+                    '<span class="suggestion-box ' + statusClass + '">Caja ' + p.boxId + ' ' + statusText + '</span>' +
                 '</div>';
             }
 
@@ -1315,9 +1228,43 @@
                         var preview = document.getElementById('photo-preview');
                         preview.innerHTML = '<img src="' + fotoActual + '">';
                         preview.classList.add('has-photo');
+                        reconocerFoto(fotoActual);
                     });
                 };
                 reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // Reconocimiento tipo Google Lens: manda la foto al servidor (Supabase) y escribe el nombre.
+        var URL_NOMBRAR_FOTO = 'https://sdduhfrdmvoylabswlmq.supabase.co/functions/v1/garaje-nombrar-foto';
+
+        async function reconocerFoto(dataUrl) {
+            var campo = document.getElementById('input-name');
+            var anterior = campo.value;
+            var placeholderAnterior = campo.placeholder;
+            campo.value = '';
+            campo.placeholder = '🔎 Reconociendo la foto...';
+            campo.disabled = true;
+            try {
+                var r = await fetch(URL_NOMBRAR_FOTO, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ imagen: dataUrl })
+                });
+                var datos = await r.json();
+                if (r.ok && datos.nombre) {
+                    campo.value = datos.nombre;
+                    mostrarToast('📷 "' + datos.nombre + '" — corrígelo si hace falta');
+                } else {
+                    campo.value = anterior;
+                    mostrarToast('⚠️ No se pudo reconocer: ' + (datos.error || 'error') + '. Escríbelo a mano');
+                }
+            } catch (e) {
+                campo.value = anterior;
+                mostrarToast('⚠️ Sin conexión con la IA. Escríbelo a mano');
+            } finally {
+                campo.disabled = false;
+                campo.placeholder = placeholderAnterior;
             }
         }
 
@@ -1349,7 +1296,6 @@
         async function guardarProducto() {
             var nombre = document.getElementById('input-name').value.trim();
             var caja = document.getElementById('input-box').value.trim();
-            var ubicacion = document.getElementById('input-ubicacion').value.trim();
 
             if (!nombre) { mostrarToast('⚠️ Escribe el nombre'); return; }
             if (!caja) { mostrarToast('⚠️ Escribe la caja'); return; }
@@ -1368,28 +1314,23 @@
             };
 
             try {
-                producto = await guardarProductoFirebase(producto);
+                producto = await guardarProductoNube(producto);
                 productos.unshift(producto);
 
                 if (!cajas[caja]) {
-                    cajas[caja] = { hasSpace: true, ubicacion: '' };
+                    cajas[caja] = { hasSpace: true };
                 }
                 
                 if (espacioSeleccionado !== null) {
                     cajas[caja].hasSpace = espacioSeleccionado;
                 }
                 
-                if (ubicacion) {
-                    cajas[caja].ubicacion = ubicacion;
-                }
-
-                await actualizarCajaFirebase(caja, cajas[caja]);
+                await actualizarCajaNube(caja, cajas[caja]);
                 guardarDatosLocales();
                 
                 // Limpiar
                 document.getElementById('input-name').value = '';
                 document.getElementById('input-box').value = '';
-                document.getElementById('input-ubicacion').value = '';
                 fotoActual = null;
                 espacioSeleccionado = null;
                 
@@ -1399,7 +1340,6 @@
                 document.getElementById('camera-input').value = '';
                 document.getElementById('suggestions').classList.remove('show');
                 document.getElementById('box-current-status').classList.remove('show');
-                document.getElementById('ubicacion-actual').classList.remove('show');
                 setEspacio(null);
 
                 actualizarTodo();
@@ -1417,7 +1357,7 @@
             
             if (confirm('¿Eliminar "' + producto.name + '"?')) {
                 try {
-                    await eliminarProductoFirebase(id);
+                    await eliminarProductoNube(id);
                     productos = productos.filter(p => p.id !== id);
                     guardarDatosLocales();
                     actualizarTodo();
@@ -1433,13 +1373,9 @@
                 try {
                     setSyncStatus('syncing');
                     
-                    // Eliminar todos los productos de Firebase
-                    const batch = db.batch();
-                    for (var i = 0; i < productos.length; i++) {
-                        const ref = db.collection('productos').doc(productos[i].id);
-                        batch.delete(ref);
-                    }
-                    await batch.commit();
+                    // Eliminar todos los productos de la nube
+                    const r = await sb.from('productos').delete().not('id', 'is', null);
+                    if (r.error) throw r.error;
                     
                     productos = [];
                     cajas = {};
@@ -1457,13 +1393,12 @@
         function exportCSV() {
             if (productos.length === 0) { mostrarToast('⚠️ No hay productos'); return; }
 
-            var csv = 'Nombre,Caja,Ubicacion,Fecha,TieneEspacio\n';
+            var csv = 'Nombre,Caja,Fecha,TieneEspacio\n';
             for (var i = 0; i < productos.length; i++) {
                 var p = productos[i];
                 var fecha = new Date(p.date).toLocaleDateString('es-ES');
                 var espacio = cajas[p.boxId] ? (cajas[p.boxId].hasSpace ? 'Sí' : 'No') : 'Sí';
-                var ubicacion = cajas[p.boxId] && cajas[p.boxId].ubicacion ? cajas[p.boxId].ubicacion : '';
-                csv += '"' + p.name + '","' + p.boxId + '","' + ubicacion + '","' + fecha + '","' + espacio + '"\n';
+                csv += '"' + p.name + '","' + p.boxId + '","' + fecha + '","' + espacio + '"\n';
             }
 
             var blob = new Blob([csv], {type: 'text/csv'});
@@ -1521,16 +1456,13 @@
             for (var i = 0; i < lista.length; i++) {
                 var c = lista[i];
                 var hasSpace = cajas[c.id] ? cajas[c.id].hasSpace : true;
-                var ubicacion = cajas[c.id] && cajas[c.id].ubicacion ? cajas[c.id].ubicacion : '';
                 var statusClass = hasSpace ? 'available' : 'full';
                 var statusText = hasSpace ? '✅ Espacio' : '🚫 Llena';
-                var ubicacionHtml = ubicacion ? '<div class="box-card-ubicacion">📍 ' + ubicacion + '</div>' : '';
 
                 html += '<div class="box-card">' +
                     '<div class="box-card-info">' +
                         '<div class="box-card-name">📦 Caja ' + c.id + '</div>' +
                         '<div class="box-card-count">' + c.count + ' artículo' + (c.count !== 1 ? 's' : '') + '</div>' +
-                        ubicacionHtml +
                     '</div>' +
                     '<div class="box-card-status ' + statusClass + '" onclick="toggleCajaStatus(\'' + c.id + '\')">' + statusText + '</div>' +
                 '</div>';
@@ -1613,12 +1545,9 @@
             }
             if (!p || !p.photo) return;
 
-            var ubicacion = cajas[p.boxId] && cajas[p.boxId].ubicacion ? cajas[p.boxId].ubicacion : 'No especificada';
-
             document.getElementById('modal-name').textContent = p.name;
             document.getElementById('modal-image').src = p.photo;
             document.getElementById('modal-box').textContent = p.boxId;
-            document.getElementById('modal-ubicacion').textContent = ubicacion;
             document.getElementById('modal-date').textContent = new Date(p.date).toLocaleDateString('es-ES');
             document.getElementById('photo-modal').classList.add('active');
         }
@@ -1634,12 +1563,9 @@
             }
             if (!p) return;
 
-            var ubicacion = cajas[p.boxId] && cajas[p.boxId].ubicacion ? cajas[p.boxId].ubicacion : '';
-
             document.getElementById('edit-id').value = p.id;
             document.getElementById('edit-name').value = p.name;
             document.getElementById('edit-box').value = p.boxId;
-            document.getElementById('edit-ubicacion').value = ubicacion;
             document.getElementById('edit-modal').classList.add('active');
         }
 
@@ -1651,13 +1577,12 @@
             var id = document.getElementById('edit-id').value;
             var nuevoNombre = document.getElementById('edit-name').value.trim();
             var nuevaCaja = document.getElementById('edit-box').value.trim();
-            var nuevaUbicacion = document.getElementById('edit-ubicacion').value.trim();
 
             if (!nuevoNombre) { mostrarToast('⚠️ Escribe el nombre'); return; }
             if (!nuevaCaja) { mostrarToast('⚠️ Escribe la caja'); return; }
 
             try {
-                await actualizarProductoFirebase(id, { name: nuevoNombre, boxId: nuevaCaja });
+                await actualizarProductoNube(id, { name: nuevoNombre, boxId: nuevaCaja });
 
                 for (var i = 0; i < productos.length; i++) {
                     if (productos[i].id === id) {
@@ -1668,12 +1593,10 @@
                 }
 
                 if (!cajas[nuevaCaja]) {
-                    cajas[nuevaCaja] = { hasSpace: true, ubicacion: nuevaUbicacion };
-                } else {
-                    cajas[nuevaCaja].ubicacion = nuevaUbicacion;
+                    cajas[nuevaCaja] = { hasSpace: true };
                 }
 
-                await actualizarCajaFirebase(nuevaCaja, cajas[nuevaCaja]);
+                await actualizarCajaNube(nuevaCaja, cajas[nuevaCaja]);
                 guardarDatosLocales();
                 actualizarTodo();
                 cerrarEditar();
@@ -1714,192 +1637,6 @@
             toast.classList.add('show');
             setTimeout(function() { toast.classList.remove('show'); }, 2500);
         }
-
-        // ========== SISTEMA DE PATRÓN DE BLOQUEO ==========
-        var currentPattern = [];
-        var savedPattern = localStorage.getItem('migaraje_pattern');
-        var isSettingPattern = !savedPattern;
-        var confirmPattern = null;
-        var isDrawing = false;
-
-        function initLockScreen() {
-            var lockScreen = document.getElementById('lock-screen');
-            var subtitle = document.getElementById('lock-subtitle');
-            var setupInfo = document.getElementById('setup-info');
-            var resetBtn = document.getElementById('btn-reset-pattern');
-
-            if (isSettingPattern) {
-                subtitle.textContent = 'Crea tu patrón de seguridad';
-                setupInfo.style.display = 'block';
-            } else {
-                subtitle.textContent = 'Dibuja tu patrón para entrar';
-                setupInfo.style.display = 'none';
-                resetBtn.style.display = 'inline-block';
-            }
-
-            // Event listeners para los puntos
-            var dots = document.querySelectorAll('.pattern-dot');
-            dots.forEach(function(dot) {
-                dot.addEventListener('touchstart', handleDotTouch);
-                dot.addEventListener('mousedown', handleDotTouch);
-                dot.addEventListener('touchmove', handleDotMove);
-                dot.addEventListener('mouseover', handleDotHover);
-            });
-
-            document.addEventListener('touchend', handlePatternEnd);
-            document.addEventListener('mouseup', handlePatternEnd);
-
-            // Botón para cambiar patrón
-            resetBtn.addEventListener('click', function() {
-                if (confirm('¿Seguro que quieres cambiar tu patrón?')) {
-                    localStorage.removeItem('migaraje_pattern');
-                    savedPattern = null;
-                    isSettingPattern = true;
-                    confirmPattern = null;
-                    subtitle.textContent = 'Crea tu nuevo patrón de seguridad';
-                    setupInfo.style.display = 'block';
-                    resetBtn.style.display = 'none';
-                    clearPattern();
-                }
-            });
-        }
-
-        function handleDotTouch(e) {
-            e.preventDefault();
-            isDrawing = true;
-            addDotToPattern(this);
-        }
-
-        function handleDotMove(e) {
-            if (!isDrawing) return;
-            e.preventDefault();
-            
-            var touch = e.touches ? e.touches[0] : e;
-            var element = document.elementFromPoint(touch.clientX, touch.clientY);
-            if (element && element.classList.contains('pattern-dot')) {
-                addDotToPattern(element);
-            }
-        }
-
-        function handleDotHover(e) {
-            if (!isDrawing) return;
-            addDotToPattern(this);
-        }
-
-        function addDotToPattern(dot) {
-            var index = dot.getAttribute('data-index');
-            if (currentPattern.indexOf(index) === -1) {
-                currentPattern.push(index);
-                dot.classList.add('selected');
-            }
-        }
-
-        function handlePatternEnd() {
-            if (!isDrawing) return;
-            isDrawing = false;
-
-            if (currentPattern.length < 4) {
-                showLockMessage('Conecta al menos 4 puntos', true);
-                setTimeout(clearPattern, 500);
-                return;
-            }
-
-            var patternString = currentPattern.join('-');
-
-            if (isSettingPattern) {
-                if (!confirmPattern) {
-                    confirmPattern = patternString;
-                    showLockMessage('Repite el patrón para confirmar', false);
-                    setTimeout(clearPattern, 500);
-                } else {
-                    if (confirmPattern === patternString) {
-                        localStorage.setItem('migaraje_pattern', patternString);
-                        savedPattern = patternString;
-                        isSettingPattern = false;
-                        showLockMessage('¡Patrón guardado!', false);
-                        setTimeout(unlockApp, 800);
-                    } else {
-                        showLockMessage('Los patrones no coinciden. Intenta de nuevo.', true);
-                        confirmPattern = null;
-                        setTimeout(clearPattern, 800);
-                    }
-                }
-            } else {
-                if (patternString === savedPattern) {
-                    showLockMessage('¡Correcto!', false);
-                    setTimeout(unlockApp, 500);
-                } else {
-                    showLockMessage('Patrón incorrecto', true);
-                    showErrorPattern();
-                    setTimeout(clearPattern, 800);
-                }
-            }
-        }
-
-        function clearPattern() {
-            currentPattern = [];
-            var dots = document.querySelectorAll('.pattern-dot');
-            dots.forEach(function(dot) {
-                dot.classList.remove('selected', 'error');
-            });
-        }
-
-        function showErrorPattern() {
-            var dots = document.querySelectorAll('.pattern-dot.selected');
-            dots.forEach(function(dot) {
-                dot.classList.remove('selected');
-                dot.classList.add('error');
-            });
-        }
-
-        function showLockMessage(msg, isError) {
-            var msgEl = document.getElementById('lock-message');
-            msgEl.textContent = msg;
-            msgEl.classList.toggle('error', isError);
-        }
-
-        function unlockApp() {
-            var lockScreen = document.getElementById('lock-screen');
-            lockScreen.classList.add('hidden');
-        }
-
-        function lockApp() {
-            var lockScreen = document.getElementById('lock-screen');
-            lockScreen.classList.remove('hidden');
-            clearPattern();
-            showLockMessage('', false);
-            
-            var subtitle = document.getElementById('lock-subtitle');
-            var setupInfo = document.getElementById('setup-info');
-            var resetBtn = document.getElementById('btn-reset-pattern');
-            
-            if (savedPattern) {
-                subtitle.textContent = 'Dibuja tu patrón para entrar';
-                setupInfo.style.display = 'none';
-                resetBtn.style.display = 'inline-block';
-            }
-        }
-
-        // Bloquear cuando la app pierde el foco o se minimiza
-        document.addEventListener('visibilitychange', function() {
-            if (document.hidden && savedPattern) {
-                lockApp();
-            }
-        });
-
-        // También bloquear cuando se pierde el foco de la ventana
-        window.addEventListener('blur', function() {
-            if (savedPattern) {
-                setTimeout(function() {
-                    if (document.hidden || !document.hasFocus()) {
-                        lockApp();
-                    }
-                }, 100);
-            }
-        });
-
-        // Inicializar pantalla de bloqueo
-        initLockScreen();
 
         // Iniciar
         init();
